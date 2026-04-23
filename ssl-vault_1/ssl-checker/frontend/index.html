@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SSL Vault — Certificate Inspector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #050a0f;
+      --surface: #0b1520;
+      --surface2: #0f1e30;
+      --border: #1a3048;
+      --accent: #00d4ff;
+      --accent2: #00ff9d;
+      --warn: #ffb347;
+      --danger: #ff4757;
+      --success: #00ff9d;
+      --text: #e8f4fd;
+      --muted: #5a7a9a;
+      --mono: 'Space Mono', monospace;
+      --sans: 'Syne', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Grid bg */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .glow-orb {
+      position: fixed;
+      width: 600px; height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0,212,255,0.06) 0%, transparent 70%);
+      top: -200px; left: -200px;
+      pointer-events: none;
+      z-index: 0;
+      animation: drift 20s ease-in-out infinite alternate;
+    }
+    .glow-orb2 {
+      position: fixed;
+      width: 500px; height: 500px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0,255,157,0.04) 0%, transparent 70%);
+      bottom: -150px; right: -150px;
+      pointer-events: none;
+      z-index: 0;
+      animation: drift 25s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes drift { from { transform: translate(0,0); } to { transform: translate(60px, 40px); } }
+
+    .container { max-width: 900px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+    /* Header */
+    header { padding: 48px 0 32px; text-align: center; }
+    .logo {
+      display: inline-flex; align-items: center; gap: 12px;
+      margin-bottom: 24px;
+    }
+    .logo-icon {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+    .logo-text { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+    .logo-text span { color: var(--accent); }
+
+    h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 800; line-height: 1.1; letter-spacing: -1px; }
+    h1 em { font-style: normal; color: var(--accent); }
+    .subtitle { color: var(--muted); margin-top: 12px; font-size: 1rem; font-family: var(--mono); }
+
+    /* Search */
+    .search-box {
+      margin: 36px 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      transition: border-color 0.2s;
+    }
+    .search-box:focus-within { border-color: var(--accent); }
+
+    .input-row { display: flex; gap: 12px; }
+    #domainInput {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    #domainInput::placeholder { color: var(--muted); }
+    #domainInput:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,212,255,0.1); }
+
+    .btn-check {
+      background: linear-gradient(135deg, var(--accent), #0099cc);
+      color: #000;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 28px;
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.2s, transform 0.1s;
+      letter-spacing: 0.5px;
+    }
+    .btn-check:hover { opacity: 0.9; }
+    .btn-check:active { transform: scale(0.98); }
+    .btn-check:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .hint { font-size: 0.78rem; color: var(--muted); margin-top: 10px; font-family: var(--mono); }
+    .hint kbd {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 0.75rem;
+    }
+
+    /* Presets */
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .preset-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      padding: 5px 12px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Loading */
+    #loading { display: none; text-align: center; padding: 48px; }
+    .spinner {
+      width: 48px; height: 48px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-family: var(--mono); color: var(--muted); font-size: 0.9rem; }
+
+    /* Results */
+    #results { display: none; }
+
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 20px;
+      animation: slideUp 0.3s ease;
+    }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; gap: 12px;
+    }
+
+    .domain-info { display: flex; align-items: center; gap: 12px; }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .status-dot.valid { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .status-dot.invalid { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+    .status-dot.warning { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+
+    .domain-name { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.3px; }
+    .domain-sub { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    .grade-badge {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 1.5rem;
+      width: 52px; height: 52px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .grade-A { background: rgba(0,255,157,0.15); color: var(--success); border: 1px solid rgba(0,255,157,0.3); }
+    .grade-B { background: rgba(0,212,255,0.15); color: var(--accent); border: 1px solid rgba(0,212,255,0.3); }
+    .grade-C { background: rgba(255,179,71,0.15); color: var(--warn); border: 1px solid rgba(255,179,71,0.3); }
+    .grade-F { background: rgba(255,71,87,0.15); color: var(--danger); border: 1px solid rgba(255,71,87,0.3); }
+
+    /* Expiry bar */
+    .expiry-section { padding: 16px 24px; border-bottom: 1px solid var(--border); }
+    .expiry-label { font-size: 0.78rem; color: var(--muted); font-family: var(--mono); margin-bottom: 8px; display: flex; justify-content: space-between; }
+    .expiry-bar-bg { background: var(--surface2); border-radius: 4px; height: 6px; overflow: hidden; }
+    .expiry-bar-fill { height: 100%; border-radius: 4px; transition: width 1s ease; }
+    .fill-good { background: linear-gradient(90deg, var(--success), #00cc7a); }
+    .fill-warn { background: linear-gradient(90deg, var(--warn), #ff8c00); }
+    .fill-danger { background: linear-gradient(90deg, var(--danger), #cc0011); }
+
+    /* Details grid */
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1px;
+      background: var(--border);
+    }
+    .detail-cell {
+      background: var(--surface);
+      padding: 16px 20px;
+    }
+    .detail-label { font-size: 0.7rem; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+    .detail-value { font-size: 0.88rem; font-weight: 600; word-break: break-all; }
+    .detail-value.mono { font-family: var(--mono); font-size: 0.78rem; }
+    .tag-valid { color: var(--success); }
+    .tag-warn { color: var(--warn); }
+    .tag-danger { color: var(--danger); }
+    .tag-accent { color: var(--accent); }
+
+    /* SAN list */
+    .san-section { padding: 16px 24px; border-top: 1px solid var(--border); }
+    .san-title { font-size: 0.78rem; color: var(--muted); font-family: var(--mono); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.8px; }
+    .san-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .san-tag {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 10px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--accent);
+    }
+
+    /* Issues */
+    .issues-section { padding: 12px 24px; background: rgba(255,71,87,0.05); border-top: 1px solid rgba(255,71,87,0.2); }
+    .issue-item { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--danger); margin-bottom: 4px; font-family: var(--mono); }
+    .issue-item::before { content: '⚠'; font-size: 0.9rem; }
+
+    /* Error card */
+    .error-card {
+      background: rgba(255,71,87,0.08);
+      border: 1px solid rgba(255,71,87,0.3);
+      border-radius: 16px;
+      padding: 32px;
+      text-align: center;
+      animation: slideUp 0.3s ease;
+    }
+    .error-icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .error-title { font-size: 1.1rem; font-weight: 700; color: var(--danger); margin-bottom: 8px; }
+    .error-msg { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); }
+
+    /* Footer */
+    footer { text-align: center; padding: 48px 0 32px; color: var(--muted); font-family: var(--mono); font-size: 0.78rem; }
+    footer a { color: var(--accent); text-decoration: none; }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .input-row { flex-direction: column; }
+      .card-header { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="glow-orb"></div>
+  <div class="glow-orb2"></div>
+
+  <div class="container">
+    <header>
+      <div class="logo">
+        <div class="logo-icon">🔐</div>
+        <div class="logo-text">SSL<span>Vault</span></div>
+      </div>
+      <h1>Certificate <em>Inspector</em></h1>
+      <p class="subtitle">// Check SSL validity, expiry &amp; security grade in seconds</p>
+    </header>
+
+    <div class="search-box">
+      <div class="input-row">
+        <input
+          type="text"
+          id="domainInput"
+          placeholder="example.com or https://example.com"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button class="btn-check" id="checkBtn" onclick="runCheck()">Inspect →</button>
+      </div>
+      <div class="hint">Separate multiple domains with commas · Press <kbd>Enter</kbd> to check</div>
+      <div class="presets">
+        <span style="font-size:0.72rem;color:var(--muted);font-family:var(--mono);align-self:center;">Try:</span>
+        <button class="preset-btn" onclick="setDomain('google.com')">google.com</button>
+        <button class="preset-btn" onclick="setDomain('github.com')">github.com</button>
+        <button class="preset-btn" onclick="setDomain('cloudflare.com')">cloudflare.com</button>
+        <button class="preset-btn" onclick="setDomain('expired.badssl.com')">expired cert</button>
+        <button class="preset-btn" onclick="setDomain('self-signed.badssl.com')">self-signed</button>
+      </div>
+    </div>
+
+    <div id="loading">
+      <div class="spinner"></div>
+      <div class="loading-text">Establishing secure handshake...</div>
+    </div>
+
+    <div id="results"></div>
+
+    <footer>
+      Built with Node.js + Express · <a href="https://github.com" target="_blank">View on GitHub</a> · Open Source
+    </footer>
+  </div>
+
+  <script>
+    const API_BASE = "http://localhost:3001";
+
+    document.getElementById("domainInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") runCheck();
+    });
+
+    function setDomain(d) {
+      document.getElementById("domainInput").value = d;
+      runCheck();
+    }
+
+    async function runCheck() {
+      const input = document.getElementById("domainInput").value.trim();
+      if (!input) return;
+
+      const btn = document.getElementById("checkBtn");
+      btn.disabled = true;
+      btn.textContent = "Checking…";
+
+      document.getElementById("loading").style.display = "block";
+      document.getElementById("results").style.display = "none";
+      document.getElementById("results").innerHTML = "";
+
+      try {
+        const res = await fetch(`${API_BASE}/check?domain=${encodeURIComponent(input)}`);
+        const data = await res.json();
+        const results = Array.isArray(data) ? data : [data];
+        renderResults(results);
+      } catch (err) {
+        document.getElementById("results").innerHTML = `
+          <div class="error-card">
+            <div class="error-icon">🔌</div>
+            <div class="error-title">Cannot connect to backend</div>
+            <div class="error-msg">Make sure the Node.js server is running on port 3001<br/>Run: <strong>cd backend && npm start</strong></div>
+          </div>`;
+        document.getElementById("results").style.display = "block";
+      } finally {
+        document.getElementById("loading").style.display = "none";
+        btn.disabled = false;
+        btn.textContent = "Inspect →";
+      }
+    }
+
+    function renderResults(results) {
+      const container = document.getElementById("results");
+      container.innerHTML = results.map(r => renderCard(r)).join("");
+      container.style.display = "block";
+    }
+
+    function renderCard(r) {
+      if (r.error && !r.certificate) {
+        return `<div class="error-card">
+          <div class="error-icon">⛔</div>
+          <div class="error-title">${escHtml(r.domain || "Unknown")}</div>
+          <div class="error-msg">${escHtml(r.error)}</div>
+        </div>`;
+      }
+
+      const cert = r.certificate;
+      const conn = r.connection;
+      const grade = r.securityGrade || "?";
+      const gradeClass = grade.startsWith("A") ? "grade-A" : grade === "B" ? "grade-B" : grade === "C" ? "grade-C" : "grade-F";
+      const dotClass = r.expired ? "invalid" : !r.valid ? "warning" : r.securityGrade === "B" || r.securityGrade === "C" ? "warning" : "valid";
+
+      const daysLeft = cert.daysUntilExpiry;
+      const barClass = daysLeft < 7 ? "fill-danger" : daysLeft < 30 ? "fill-warn" : "fill-good";
+      const barPct = Math.max(0, Math.min(100, 100 - cert.percentUsed));
+
+      const expiryColor = daysLeft < 0 ? "tag-danger" : daysLeft < 7 ? "tag-danger" : daysLeft < 30 ? "tag-warn" : "tag-valid";
+      const expiryText = daysLeft < 0 ? `Expired ${Math.abs(daysLeft)} days ago` : `${daysLeft} days left`;
+
+      const issuesHtml = (r.securityIssues || []).length > 0 ? `
+        <div class="issues-section">
+          ${r.securityIssues.map(i => `<div class="issue-item">${escHtml(i)}</div>`).join("")}
+        </div>` : "";
+
+      const sanHtml = cert.san && cert.san.length > 0 ? `
+        <div class="san-section">
+          <div class="san-title">Subject Alternative Names (${cert.san.length})</div>
+          <div class="san-list">${cert.san.slice(0, 12).map(s => `<span class="san-tag">${escHtml(s)}</span>`).join("")}${cert.san.length > 12 ? `<span class="san-tag">+${cert.san.length - 12} more</span>` : ""}</div>
+        </div>` : "";
+
+      return `<div class="result-card">
+        <div class="card-header">
+          <div class="domain-info">
+            <div class="status-dot ${dotClass}"></div>
+            <div>
+              <div class="domain-name">${escHtml(r.domain)}</div>
+              <div class="domain-sub">${cert.subject || r.domain} · ${cert.issuer || "Unknown CA"}</div>
+            </div>
+          </div>
+          <div class="grade-badge ${gradeClass}">${grade}</div>
+        </div>
+
+        <div class="expiry-section">
+          <div class="expiry-label">
+            <span>Certificate Lifetime Used</span>
+            <span class="${expiryColor}">${expiryText}</span>
+          </div>
+          <div class="expiry-bar-bg">
+            <div class="expiry-bar-fill ${barClass}" style="width:${barPct}%"></div>
+          </div>
+        </div>
+
+        <div class="details-grid">
+          <div class="detail-cell">
+            <div class="detail-label">Status</div>
+            <div class="detail-value ${r.valid ? 'tag-valid' : 'tag-danger'}">${r.valid ? '✓ Valid' : r.expired ? '✗ Expired' : '✗ Invalid'}</div>
+          </div>
+          <div class="detail-cell">
+            <div class="detail-label">Valid From</div>
+            <div class="detail-value mono">${formatDate(cert.validFrom)}</div>
+          </div>
+          <div class="detail-cell">
+            <div class="detail-label">Valid Until</div>
+            <div class="detail-value mono ${expiryColor}">${formatDate(cert.validTo)}</div>
+          </div>
+          <div class="detail-cell">
+            <div class="detail-label">Protocol</div>
+            <div class="detail-value tag-accent">${conn?.protocol || 'N/A'}</div>
+          </div>
+          <div class="detail-cell">
+            <div class="detail-label">Cipher Suite</div>
+            <div class="detail-value mono">${conn?.cipher || 'N/A'}</div>
+          </div>
+          <div class="detail-cell">
+            <div class="detail-label">Key Strength</div>
+            <div class="detail-value tag-accent">${cert.bits ? cert.bits + ' bit' : 'N/A'}</div>
+          </div>
+          <div class="detail-cell">
+            <div class="detail-label">Issuer</div>
+            <div class="detail-value">${escHtml(cert.issuerOrg || cert.issuer || 'Unknown')}</div>
+          </div>
+          <div class="detail-cell">
+            <div class="detail-label">Self-Signed</div>
+            <div class="detail-value ${cert.isSelfSigned ? 'tag-warn' : 'tag-valid'}">${cert.isSelfSigned ? '⚠ Yes' : '✓ No'}</div>
+          </div>
+          <div class="detail-cell">
+            <div class="detail-label">EV Certificate</div>
+            <div class="detail-value ${cert.isEV ? 'tag-valid' : 'tag-accent'}">${cert.isEV ? '✓ Yes' : 'Standard'}</div>
+          </div>
+          <div class="detail-cell">
+            <div class="detail-label">Response Time</div>
+            <div class="detail-value tag-accent">${conn?.responseTime || 'N/A'} ms</div>
+          </div>
+          <div class="detail-cell">
+            <div class="detail-label">Fingerprint (SHA-1)</div>
+            <div class="detail-value mono" style="font-size:0.68rem">${(cert.fingerprint || 'N/A').substring(0, 32)}…</div>
+          </div>
+          <div class="detail-cell">
+            <div class="detail-label">Serial Number</div>
+            <div class="detail-value mono" style="font-size:0.68rem">${(cert.serialNumber || 'N/A').substring(0, 20)}…</div>
+          </div>
+        </div>
+
+        ${issuesHtml}
+        ${sanHtml}
+      </div>`;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return "N/A";
+      const d = new Date(iso);
+      return d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+    }
+
+    function escHtml(str) {
+      if (!str) return "";
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+  </script>
+</body>
+</html>

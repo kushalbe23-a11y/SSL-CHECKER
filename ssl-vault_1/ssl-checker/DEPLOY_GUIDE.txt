@@ -1,0 +1,140 @@
+# 🚀 STEP-BY-STEP DEPLOYMENT GUIDE
+# SSL Vault — From Zero to Live in 10 Minutes
+
+==============================================================
+  STEP 1: RUN LOCALLY (Test first!)
+==============================================================
+
+1. Extract the zip folder
+2. Open terminal in the ssl-checker folder
+3. Run:
+     cd backend
+     npm install
+     node server.js
+
+4. Open frontend/index.html in your browser
+5. Test with: google.com, github.com, expired.badssl.com
+
+If it works locally → proceed to deploy online!
+
+==============================================================
+  STEP 2: CREATE GITHUB REPOSITORY
+==============================================================
+
+1. Go to: https://github.com/new
+2. Fill in:
+     Repository name: ssl-vault
+     Description:     SSL Certificate Inspector
+     Visibility:      ✅ Public
+     Initialize:      ❌ (leave unchecked)
+
+3. Click "Create repository"
+
+4. GitHub will show you commands. Run these in your terminal
+   from inside the ssl-checker folder:
+
+     git init
+     git add .
+     git commit -m "🔐 SSL Vault - Certificate Inspector"
+     git branch -M main
+     git remote add origin https://github.com/YOUR_USERNAME/ssl-vault.git
+     git push -u origin main
+
+   (Replace YOUR_USERNAME with your actual GitHub username)
+
+==============================================================
+  STEP 3: DEPLOY FRONTEND (Free — GitHub Pages)
+==============================================================
+
+Your frontend will be live at:
+  https://YOUR_USERNAME.github.io/ssl-vault
+
+Steps:
+1. Go to your repo on GitHub
+2. Click "Settings" tab
+3. Click "Pages" in left sidebar
+4. Under "Source" → Select "Deploy from a branch"
+5. Branch: main | Folder: /frontend
+6. Click Save
+7. Wait ~60 seconds → your site is live!
+
+✅ The GitHub Actions workflow (.github/workflows/deploy.yml)
+   will automatically redeploy every time you push changes!
+
+==============================================================
+  STEP 4: DEPLOY BACKEND (Free — Render.com)
+==============================================================
+
+Your API will be live at:
+  https://ssl-vault-api.onrender.com (or similar)
+
+Steps:
+1. Go to: https://render.com
+2. Sign up with your GitHub account
+3. Click "New +" → "Web Service"
+4. Connect your ssl-vault GitHub repository
+5. Configure:
+     Name:          ssl-vault-api
+     Root Directory: backend
+     Runtime:       Node
+     Build Command: npm install
+     Start Command: node server.js
+6. Click "Create Web Service"
+7. Wait for deployment (2-3 minutes)
+8. Copy your Render URL (e.g. https://ssl-vault-api.onrender.com)
+
+==============================================================
+  STEP 5: CONNECT FRONTEND TO LIVE BACKEND
+==============================================================
+
+1. Open: frontend/index.html
+2. Find this line (near bottom of file):
+     const API_BASE = "http://localhost:3001";
+3. Replace with your Render URL:
+     const API_BASE = "https://ssl-vault-api.onrender.com";
+4. Save the file
+5. Commit and push:
+     git add frontend/index.html
+     git commit -m "🔗 Connect to production API"
+     git push
+6. GitHub Pages will auto-redeploy in ~60 seconds
+
+==============================================================
+  DONE! Your app is live at:
+==============================================================
+
+  🌐 Frontend: https://YOUR_USERNAME.github.io/ssl-vault
+  🔌 Backend:  https://ssl-vault-api.onrender.com
+
+==============================================================
+  ALTERNATIVE FREE HOSTING OPTIONS
+==============================================================
+
+Backend alternatives (all free):
+  • Railway:   https://railway.app   ($5 free credit, easy)
+  • Cyclic:    https://cyclic.sh     (free, GitHub connect)
+  • Glitch:    https://glitch.com    (free, instant remix)
+
+Frontend alternatives (all free):
+  • Netlify:   https://netlify.com   (drag & drop deploy)
+  • Vercel:    https://vercel.com    (connect GitHub)
+  • Surge:     https://surge.sh      (CLI: surge frontend/)
+
+==============================================================
+  CUSTOM DOMAIN (Free via Freenom or Cloudflare)
+==============================================================
+
+1. Get a free domain at: https://www.freenom.com
+   (offers free .tk, .ml, .ga, .cf, .gq domains)
+
+2. Or use Cloudflare Pages with any domain you own
+
+3. Point your domain's CNAME to:
+     YOUR_USERNAME.github.io
+
+4. Add the domain in GitHub Pages settings under
+   "Custom domain"
+
+5. Check "Enforce HTTPS" — GitHub provides free SSL!
+
+==============================================================
